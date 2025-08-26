@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wireframe Footwear Store - 3D Visualization</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Courier New', Consolas, monospace;
+            overflow: hidden;
+            background-color: #ffffff;
+        }
+        
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        
+        #info {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: #000;
+            font-size: 12px;
+            user-select: none;
+            pointer-events: none;
+            z-index: 10;
+        }
+        
+        #controls {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background-color: rgba(255, 255, 255, 0.95);
+            border: 1px solid #000;
+            padding: 15px;
+            font-family: 'Courier New', Consolas, monospace;
+            font-size: 11px;
+            z-index: 10;
+            user-select: none;
+        }
+        
+        #controls h3 {
+            margin: 0 0 10px 0;
+            font-size: 12px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        
+        .toggle-group {
+            margin: 5px 0;
+        }
+        
+        .toggle-group label {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            padding: 3px 0;
+        }
+        
+        .toggle-group label:hover {
+            background-color: rgba(0, 0, 0, 0.05);
+        }
+        
+        .toggle-group input[type="checkbox"] {
+            margin-right: 8px;
+            cursor: pointer;
+        }
+        
+        .toggle-group .label-text {
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+        
+        .controls-divider {
+            border-top: 1px solid #ccc;
+            margin: 10px 0;
+        }
+        
+        .master-controls {
+            margin-top: 10px;
+            display: flex;
+            gap: 10px;
+        }
+        
+        .master-controls button {
+            flex: 1;
+            padding: 5px;
+            background-color: #000;
+            color: #fff;
+            border: none;
+            font-family: 'Courier New', Consolas, monospace;
+            font-size: 10px;
+            text-transform: uppercase;
+            cursor: pointer;
+        }
+        
+        .master-controls button:hover {
+            background-color: #333;
+        }
+        
+        .label {
+            position: absolute;
+            color: #000;
+            font-family: 'Courier New', Consolas, monospace;
+            font-size: 11px;
+            font-weight: bold;
+            text-transform: uppercase;
+            pointer-events: auto;
+            cursor: pointer;
+            z-index: 5;
+            background-color: rgba(255, 255, 255, 0.9);
+            padding: 2px 6px;
+            border: 1px solid #000;
+        }
+        
+        .tooltip {
+            position: absolute;
+            background-color: rgba(0, 0, 0, 0.9);
+            color: #fff;
+            font-family: 'Courier New', Consolas, monospace;
+            font-size: 12px;
+            padding: 10px;
+            border: 1px solid #333;
+            border-radius: 3px;
+            max-width: 250px;
+            pointer-events: none;
+            display: none;
+            z-index: 10;
+            line-height: 1.4;
+        }
+        
+        .tooltip.active {
+            display: block;
+        }
+        
+        .tooltip h4 {
+            margin: 0 0 5px 0;
+            font-size: 13px;
+            font-weight: bold;
+            color: #00ff00;
+        }
+        
+        .tooltip ul {
+            margin: 5px 0;
+            padding-left: 15px;
+        }
+        
+        .tooltip li {
+            margin: 3px 0;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container">
+        <div id="info">
+            WIREFRAME STORE LAYOUT<br>
+            Click + Drag: Rotate | Scroll: Zoom
+        </div>
+        <div id="controls">
+            <h3>Visibility Controls</h3>
+            <div class="toggle-group">
+                <label>
+                    <input type="checkbox" id="toggle-entrance" checked>
+                    <span class="label-text">Entrance</span>
+                </label>
+            </div>
+            <div class="toggle-group">
+                <label>
+                    <input type="checkbox" id="toggle-checkout" checked>
+                    <span class="label-text">Checkout</span>
+                </label>
+            </div>
+            <div class="toggle-group">
+                <label>
+                    <input type="checkbox" id="toggle-salesfloor" checked>
+                    <span class="label-text">Sales Floor</span>
+                </label>
+            </div>
+            <div class="toggle-group">
+                <label>
+                    <input type="checkbox" id="toggle-stockroom" checked>
+                    <span class="label-text">Stock Room</span>
+                </label>
+            </div>
+            <div class="toggle-group">
+                <label>
+                    <input type="checkbox" id="toggle-storefront" checked>
+                    <span class="label-text">Storefront</span>
+                </label>
+            </div>
+            <div class="controls-divider"></div>
+            <div class="master-controls">
+                <button id="show-all">Show All</button>
+                <button id="hide-all">Hide All</button>
+            </div>
+        </div>
+        <div id="tooltip" class="tooltip"></div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script>
+        // Scene setup
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xffffff);
+        
+        const camera = new THREE.PerspectiveCamera(
+            45,
+            window.innerWidth / window.innerHeight,
+            0.1,
+            1000
+        );
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+        
+        // Camera position for better isometric view
+        camera.position.set(25, 20, 25);
+        camera.lookAt(0, 0, 0);
+        
+        // Controls
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.minDistance = 15;
+        controls.maxDistance = 60;
+        controls.maxPolarAngle = Math.PI * 0.45; // Prevent camera from going too low
+        
+        // Materials
+        const lineMaterial = new THREE.LineBasicMaterial({ color: 0x000000 });
+        const thinLineMaterial = new THREE.LineBasicMaterial({ color: 0x333333 });
+        const shadedMaterial = new THREE.MeshBasicMaterial({ color: 0xf0f0f0, transparent: true, opacity: 0.3 });
+        const smartDisplayMaterial = new THREE.MeshBasicMaterial({ color: 0xadd8e6, transparent: true, opacity: 0.4 });
+        
+        // Store dimensions
+        const storeWidth = 16;
+        const storeDepth = 12;
+        const storeHeight = 4;
+        const stockRoomWidth = 6;
+        
+        // Create groups for organizing elements
+        const entranceGroup = new THREE.Group();
+        entranceGroup.name = 'entrance';
+        const checkoutGroup = new THREE.Group();
+        checkoutGroup.name = 'checkout';
+        const salesFloorGroup = new THREE.Group();
+        salesFloorGroup.name = 'salesfloor';
+        const stockRoomGroup = new THREE.Group();
+        stockRoomGroup.name = 'stockroom';
+        const storefrontGroup = new THREE.Group();
+        storefrontGroup.name = 'storefront';
+        
+        // Helper function to create wireframe box
+        function createWireframeBox(width, height, depth, x = 0, y = 0, z = 0, material = lineMaterial) {
+            const geometry = new THREE.BoxGeometry(width, height, depth);
+            const edges = new THREE.EdgesGeometry(geometry);
+            const line = new THREE.LineSegments(edges, material);
+            line.position.set(x, y, z);
+            return line;
+        }
+        
+        // Helper function to create shaded display box
+        function createShadedDisplay(width, height, depth, x = 0, y = 0, z = 0, material = shadedMaterial) {
+            const group = new THREE.Group();
+            
+            // Add wireframe edges
+            const wireframe = createWireframeBox(width, height, depth, 0, 0, 0, thinLineMaterial);
+            group.add(wireframe);
+            
+            // Add shaded faces
+            const geometry = new THREE.BoxGeometry(width, height, depth);
+            const mesh = new THREE.Mesh(geometry, material);
+            group.add(mesh);
+            
+            group.position.set(x, y, z);
+            return group;
+        }
+        
+        // Helper function to create wall with door opening
+        function createWallWithDoor(width, height, doorWidth, doorHeight, x, y, z, rotation = 0) {
+            const group = new THREE.Group();
+            
+            // Left wall segment
+            const leftWidth = (width - doorWidth) / 2;
+            const leftWall = createWireframeBox(leftWidth, height, 0.1, -doorWidth/2 - leftWidth/2, 0, 0);
+            group.add(leftWall);
+            
+            // Right wall segment
+            const rightWall = createWireframeBox(leftWidth, height, 0.1, doorWidth/2 + leftWidth/2, 0, 0);
+            group.add(rightWall);
+            
+            // Top segment above door
+            const topSegment = createWireframeBox(doorWidth, height - doorHeight, 0.1, 0, doorHeight/2 + (height-doorHeight)/2, 0);
+            group.add(topSegment);
+            
+            group.position.set(x, y, z);
+            group.rotation.y = rotation;
+            return group;
+        }
+        
+        // Create floor plane
+        const floorGeometry = new THREE.PlaneGeometry(storeWidth + stockRoomWidth + 2, storeDepth + 2);
+        const floorMaterial = new THREE.MeshBasicMaterial({ 
+            color: 0xfafafa, 
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.5
+        });
+        const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.set(stockRoomWidth/2 - 1, -storeHeight/2, 0);
+        scene.add(floor);
+        
+        // Add floor grid lines for better depth perception
+        const floorGrid = new THREE.GridHelper(30, 20, 0xdddddd, 0xeeeeee);
+        floorGrid.position.y = -storeHeight/2 + 0.01; // Slightly above floor to be visible
+        scene.add(floorGrid);
+        
+        // Create main store walls (without front wall initially)
+        // Back wall
+        const backWall = createWireframeBox(storeWidth, storeHeight, 0.1, 0, 0, storeDepth/2);
+        scene.add(backWall);
+        
+        // Left wall
+        const leftWall = createWireframeBox(0.1, storeHeight, storeDepth, -storeWidth/2, 0, 0);
+        scene.add(leftWall);
+        
+        // Right wall (partial, to connect to stock room)
+        const rightWall = createWireframeBox(0.1, storeHeight, storeDepth, storeWidth/2, 0, 0);
+        scene.add(rightWall);
+        
+        // Front wall with entrance
+        const frontWall = createWallWithDoor(storeWidth, storeHeight, 3, 3, 0, 0, -storeDepth/2, 0);
+        scene.add(frontWall);
+        
+        // Stock room (adjacent to main store)
+        // Stock room back wall
+        const stockBackWall = createWireframeBox(stockRoomWidth, storeHeight, 0.1, storeWidth/2 + stockRoomWidth/2, 0, storeDepth/2);
+        scene.add(stockBackWall);
+        
+        // Stock room right wall
+        const stockRightWall = createWireframeBox(0.1, storeHeight, storeDepth, storeWidth/2 + stockRoomWidth, 0, 0);
+        scene.add(stockRightWall);
+        
+        // Stock room front wall
+        const stockFrontWall = createWireframeBox(stockRoomWidth, storeHeight, 0.1, storeWidth/2 + stockRoomWidth/2, 0, -storeDepth/2);
+        scene.add(stockFrontWall);
+        
+        // Wall between main store and stock room with door
+        const dividerWall = createWallWithDoor(storeDepth, storeHeight, 2, 2.5, storeWidth/2, 0, 0, Math.PI/2);
+        scene.add(dividerWall);
+        
+        // Create self-checkout stations
+        const selfCheckoutGroup = new THREE.Group();
+        
+        // Create 3 self-checkout kiosks
+        for (let i = 0; i < 3; i++) {
+            const kioskGroup = new THREE.Group();
+            
+            // Screen/Terminal (vertical panel)
+            const screen = createWireframeBox(0.1, 1.5, 0.8, 0, 0.75, 0, thinLineMaterial);
+            kioskGroup.add(screen);
+            
+            // Scanner platform (horizontal surface)
+            const scannerPlatform = createWireframeBox(0.8, 0.1, 0.6, 0, -0.1, 0.3);
+            kioskGroup.add(scannerPlatform);
+            
+            // Bagging area platform (to the right of scanner)
+            const baggingArea = createWireframeBox(0.6, 0.1, 0.8, 0.7, -0.1, 0.2);
+            kioskGroup.add(baggingArea);
+            
+            // Payment terminal (card reader/pin pad)
+            const paymentTerminal = createWireframeBox(0.2, 0.2, 0.3, 0, 0.1, 0.5, thinLineMaterial);
+            kioskGroup.add(paymentTerminal);
+            
+            // Support pole for screen
+            const pole = createWireframeBox(0.08, 0.6, 0.08, 0, -0.4, 0, thinLineMaterial);
+            kioskGroup.add(pole);
+            
+            // Position each kiosk
+            kioskGroup.position.set(i * 1.8, 0, 0);
+            // Angle kiosks at 45 degrees for better customer access
+            kioskGroup.rotation.y = -Math.PI / 6;
+            
+            selfCheckoutGroup.add(kioskGroup);
+        }
+        
+        
+        // Position entire self-checkout area closer to corner (grounded on floor)
+        selfCheckoutGroup.position.set(-storeWidth/2 + 1, -storeHeight/2 + 0.7, -storeDepth/2 + 1.2);
+        checkoutGroup.add(selfCheckoutGroup);
+        
+        // Create wall-mounted shoe displays (along walls - long side against wall)
+        // Left wall displays (rotated 90 degrees)
+        const leftWallDisplay1 = createShadedDisplay(0.6, 2, 1.5, -storeWidth/2 + 0.3, -1, 1);
+        salesFloorGroup.add(leftWallDisplay1);
+        
+        const leftWallDisplay2 = createShadedDisplay(0.6, 2, 1.5, -storeWidth/2 + 0.3, -1, 4);
+        salesFloorGroup.add(leftWallDisplay2);
+        
+        // Back wall displays (normal orientation - already correct)
+        const backWallDisplay1 = createShadedDisplay(1.5, 2, 0.6, 0, -1, storeDepth/2 - 0.3);
+        salesFloorGroup.add(backWallDisplay1);
+        
+        const backWallDisplay2 = createShadedDisplay(1.5, 2, 0.6, -3.5, -1, storeDepth/2 - 0.3);
+        salesFloorGroup.add(backWallDisplay2);
+        
+        const backWallDisplay3 = createShadedDisplay(1.5, 2, 0.6, 3.5, -1, storeDepth/2 - 0.3);
+        salesFloorGroup.add(backWallDisplay3);
+        
+        // Create smart displays (same size, light blue)
+        // Front wall - centered properly between entrance and right wall
+        const smartDisplay1 = createShadedDisplay(2, 1.8, 0.1, storeWidth/4, -0.9, -storeDepth/2 + 0.05, smartDisplayMaterial);
+        storefrontGroup.add(smartDisplay1);
+        
+        // Add camera above smart display for storefront monitoring
+        const smartDisplayCamera = createWireframeBox(0.25, 0.15, 0.25, storeWidth/4, 0.2, -storeDepth/2 + 0.2, thinLineMaterial);
+        storefrontGroup.add(smartDisplayCamera);
+        
+        // Create center island displays
+        const islandPositions = [
+            [-3, -1.5, -1],
+            [3, -1.5, -1],
+            [-3, -1.5, 2.5],
+            [3, -1.5, 2.5],
+        ];
+        
+        islandPositions.forEach(pos => {
+            const island = createShadedDisplay(2, 1, 1.5, pos[0], pos[1], pos[2]);
+            salesFloorGroup.add(island);
+        });
+        
+        
+        
+        // Create stock room shelving units (in stock room area)
+        const shelfPositions = [
+            [storeWidth/2 + 2, -0.75, -3],
+            [storeWidth/2 + 2, -0.75, 0],
+            [storeWidth/2 + 2, -0.75, 3],
+            [storeWidth/2 + 4.5, -0.75, -3],
+            [storeWidth/2 + 4.5, -0.75, 0],
+            [storeWidth/2 + 4.5, -0.75, 3],
+        ];
+        
+        shelfPositions.forEach(pos => {
+            const shelf = createWireframeBox(1.5, 2.5, 0.6, pos[0], pos[1], pos[2]);
+            stockRoomGroup.add(shelf);
+        });
+        
+        // Create security cameras at entrance (knee height ~0.5m from floor)
+        const cameraLeft = createWireframeBox(0.3, 0.2, 0.4, -2, -1.3, -storeDepth/2 + 0.3);
+        entranceGroup.add(cameraLeft);
+        
+        const cameraRight = createWireframeBox(0.3, 0.2, 0.4, 2, -1.3, -storeDepth/2 + 0.3);
+        entranceGroup.add(cameraRight);
+        
+        // Create ceiling cameras in main display area (4 cameras in 2x2 grid)
+        // Positioned just below ceiling height, pointing downward
+        const ceilingCameraPositions = [
+            [-storeWidth/4, storeHeight/2 - 0.3, -storeDepth/4],  // Front left
+            [storeWidth/4, storeHeight/2 - 0.3, -storeDepth/4],   // Front right  
+            [-storeWidth/4, storeHeight/2 - 0.3, storeDepth/4],   // Back left
+            [storeWidth/4, storeHeight/2 - 0.3, storeDepth/4],    // Back right
+        ];
+        
+        ceilingCameraPositions.forEach(pos => {
+            const ceilingCam = createWireframeBox(0.25, 0.15, 0.25, pos[0], pos[1], pos[2], thinLineMaterial);
+            salesFloorGroup.add(ceilingCam);
+        });
+        
+        // Create ceiling cameras in stock room (2 cameras evenly spaced)
+        const stockRoomCameraPositions = [
+            [storeWidth/2 + stockRoomWidth/3, storeHeight/2 - 0.3, -storeDepth/4],  // Stock room front
+            [storeWidth/2 + stockRoomWidth/3, storeHeight/2 - 0.3, storeDepth/4],   // Stock room back
+        ];
+        
+        stockRoomCameraPositions.forEach(pos => {
+            const stockCam = createWireframeBox(0.25, 0.15, 0.25, pos[0], pos[1], pos[2], thinLineMaterial);
+            stockRoomGroup.add(stockCam);
+        });
+        
+        // Add camera monitoring lines (dotted lines pointing to person)
+        const dashedMaterial = new THREE.LineDashedMaterial({ 
+            color: 0x999999, 
+            dashSize: 0.1, 
+            gapSize: 0.1,
+            transparent: true,
+            opacity: 0.5
+        });
+        
+        // Person position references (for camera tracking lines)
+        const personX = 0;
+        const personZ = -storeDepth/2 + 0.5;
+        const personTorsoY = -storeHeight/2 + 1.425; // Torso height from floor (adjusted for offset)
+        const personHeadY = -storeHeight/2 + 1.975; // Head height from floor (adjusted for offset)
+        const personFeetY = -storeHeight/2; // Feet at floor level
+        
+        // Left camera monitoring lines (to head, torso, and feet)
+        // To head
+        const leftCamHead = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(-2, -1.3, -storeDepth/2 + 0.3),
+            new THREE.Vector3(personX, personHeadY, personZ)
+        ]);
+        const leftHeadLine = new THREE.Line(leftCamHead, dashedMaterial);
+        leftHeadLine.computeLineDistances();
+        entranceGroup.add(leftHeadLine);
+        
+        // To torso
+        const leftCamTorso = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(-2, -1.3, -storeDepth/2 + 0.3),
+            new THREE.Vector3(personX, personTorsoY, personZ)
+        ]);
+        const leftTorsoLine = new THREE.Line(leftCamTorso, dashedMaterial);
+        leftTorsoLine.computeLineDistances();
+        entranceGroup.add(leftTorsoLine);
+        
+        // To feet
+        const leftCamFeet = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(-2, -1.3, -storeDepth/2 + 0.3),
+            new THREE.Vector3(personX - 0.1, personFeetY, personZ)
+        ]);
+        const leftFeetLine = new THREE.Line(leftCamFeet, dashedMaterial);
+        leftFeetLine.computeLineDistances();
+        entranceGroup.add(leftFeetLine);
+        
+        // Stock room camera monitoring lines to shelves (automated inventory tracking)
+        // Camera 1 (front) monitoring front shelves
+        const stockMonitor1 = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(storeWidth/2 + stockRoomWidth/3, storeHeight/2 - 0.3, -storeDepth/4),
+            new THREE.Vector3(storeWidth/2 + 2, 0.5, -3)
+        ]);
+        const stockLine1 = new THREE.Line(stockMonitor1, dashedMaterial);
+        stockLine1.computeLineDistances();
+        stockRoomGroup.add(stockLine1);
+        
+        const stockMonitor2 = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(storeWidth/2 + stockRoomWidth/3, storeHeight/2 - 0.3, -storeDepth/4),
+            new THREE.Vector3(storeWidth/2 + 4.5, 0.5, -3)
+        ]);
+        const stockLine2 = new THREE.Line(stockMonitor2, dashedMaterial);
+        stockLine2.computeLineDistances();
+        stockRoomGroup.add(stockLine2);
+        
+        // Camera 2 (back) monitoring back shelves
+        const stockMonitor3 = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(storeWidth/2 + stockRoomWidth/3, storeHeight/2 - 0.3, storeDepth/4),
+            new THREE.Vector3(storeWidth/2 + 2, 0.5, 3)
+        ]);
+        const stockLine3 = new THREE.Line(stockMonitor3, dashedMaterial);
+        stockLine3.computeLineDistances();
+        stockRoomGroup.add(stockLine3);
+        
+        const stockMonitor4 = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(storeWidth/2 + stockRoomWidth/3, storeHeight/2 - 0.3, storeDepth/4),
+            new THREE.Vector3(storeWidth/2 + 4.5, 0.5, 3)
+        ]);
+        const stockLine4 = new THREE.Line(stockMonitor4, dashedMaterial);
+        stockLine4.computeLineDistances();
+        stockRoomGroup.add(stockLine4);
+        
+        // Sales floor ceiling camera tracking lines to people
+        // These will be updated later after people are created, but we define the material here
+        const trackingMaterial = new THREE.LineDashedMaterial({ 
+            color: 0x0066cc, 
+            dashSize: 0.15, 
+            gapSize: 0.1,
+            transparent: true,
+            opacity: 0.3
+        });
+        
+        // Right camera monitoring lines (to head, torso, and feet)
+        // To head
+        const rightCamHead = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(2, -1.3, -storeDepth/2 + 0.3),
+            new THREE.Vector3(personX, personHeadY, personZ)
+        ]);
+        const rightHeadLine = new THREE.Line(rightCamHead, dashedMaterial);
+        rightHeadLine.computeLineDistances();
+        entranceGroup.add(rightHeadLine);
+        
+        // To torso
+        const rightCamTorso = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(2, -1.3, -storeDepth/2 + 0.3),
+            new THREE.Vector3(personX, personTorsoY, personZ)
+        ]);
+        const rightTorsoLine = new THREE.Line(rightCamTorso, dashedMaterial);
+        rightTorsoLine.computeLineDistances();
+        entranceGroup.add(rightTorsoLine);
+        
+        // To feet
+        const rightCamFeet = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(2, -1.3, -storeDepth/2 + 0.3),
+            new THREE.Vector3(personX + 0.1, personFeetY, personZ + 0.3)
+        ]);
+        const rightFeetLine = new THREE.Line(rightCamFeet, dashedMaterial);
+        rightFeetLine.computeLineDistances();
+        entranceGroup.add(rightFeetLine);
+        
+        // Create person walking through entrance (mid-stride, facing into store)
+        // Adult height ~1.75m (store height is 4m)
+        const personGroup = new THREE.Group();
+        
+        // Head (positioned at top of neck/torso)
+        const head = createWireframeBox(0.25, 0.3, 0.25, 0, 1.55, 0, thinLineMaterial);
+        personGroup.add(head);
+        
+        // Torso (connected to head)
+        const torso = createWireframeBox(0.45, 0.7, 0.25, 0, 1, 0, thinLineMaterial);
+        personGroup.add(torso);
+        
+        // Left arm - upper (connected to torso shoulder)
+        const leftArmUpper = createWireframeBox(0.1, 0.35, 0.1, -0.27, 1.15, 0.05, thinLineMaterial);
+        personGroup.add(leftArmUpper);
+        
+        // Left arm - lower (forward swing, connected to upper arm)
+        const leftArmLower = createWireframeBox(0.08, 0.35, 0.08, -0.27, 0.8, 0.15, thinLineMaterial);
+        personGroup.add(leftArmLower);
+        
+        // Right arm - upper (connected to torso shoulder)
+        const rightArmUpper = createWireframeBox(0.1, 0.35, 0.1, 0.27, 1.15, -0.05, thinLineMaterial);
+        personGroup.add(rightArmUpper);
+        
+        // Right arm - lower (back swing, connected to upper arm)
+        const rightArmLower = createWireframeBox(0.08, 0.35, 0.08, 0.27, 0.8, -0.15, thinLineMaterial);
+        personGroup.add(rightArmLower);
+        
+        // Pelvis/hip area (connects torso to legs)
+        const pelvis = createWireframeBox(0.4, 0.15, 0.2, 0, 0.55, 0, thinLineMaterial);
+        personGroup.add(pelvis);
+        
+        // Left leg - upper (back position, connected to pelvis)
+        const leftLegUpper = createWireframeBox(0.12, 0.45, 0.12, -0.12, 0.25, -0.15, thinLineMaterial);
+        personGroup.add(leftLegUpper);
+        
+        // Left leg - lower (connected to upper leg)
+        const leftLegLower = createWireframeBox(0.1, 0.45, 0.1, -0.12, -0.2, -0.2, thinLineMaterial);
+        personGroup.add(leftLegLower);
+        
+        // Right leg - upper (forward position, connected to pelvis)
+        const rightLegUpper = createWireframeBox(0.12, 0.45, 0.12, 0.12, 0.25, 0.15, thinLineMaterial);
+        personGroup.add(rightLegUpper);
+        
+        // Right leg - lower (connected to upper leg)
+        const rightLegLower = createWireframeBox(0.1, 0.45, 0.1, 0.12, -0.2, 0.3, thinLineMaterial);
+        personGroup.add(rightLegLower);
+        
+        // Position person at entrance, facing into store (feet on ground)
+        personGroup.position.set(0, -storeHeight/2 + 0.425, -storeDepth/2 + 0.5);
+        entranceGroup.add(personGroup);
+        
+        // Create second person outside the store, looking at smart display
+        const personGroup2 = new THREE.Group();
+        
+        // Head (positioned at top of neck/torso)
+        const head2 = createWireframeBox(0.25, 0.3, 0.25, 0, 1.55, 0, thinLineMaterial);
+        personGroup2.add(head2);
+        
+        // Torso (connected to head)
+        const torso2 = createWireframeBox(0.45, 0.7, 0.25, 0, 1, 0, thinLineMaterial);
+        personGroup2.add(torso2);
+        
+        // Left arm - upper (connected to torso shoulder)
+        const leftArmUpper2 = createWireframeBox(0.1, 0.35, 0.1, -0.27, 1.15, -0.05, thinLineMaterial);
+        personGroup2.add(leftArmUpper2);
+        
+        // Left arm - lower (back swing)
+        const leftArmLower2 = createWireframeBox(0.08, 0.35, 0.08, -0.27, 0.8, -0.15, thinLineMaterial);
+        personGroup2.add(leftArmLower2);
+        
+        // Right arm - upper (connected to torso shoulder)
+        const rightArmUpper2 = createWireframeBox(0.1, 0.35, 0.1, 0.27, 1.15, 0.05, thinLineMaterial);
+        personGroup2.add(rightArmUpper2);
+        
+        // Right arm - lower (forward swing)
+        const rightArmLower2 = createWireframeBox(0.08, 0.35, 0.08, 0.27, 0.8, 0.15, thinLineMaterial);
+        personGroup2.add(rightArmLower2);
+        
+        // Pelvis/hip area (connects torso to legs)
+        const pelvis2 = createWireframeBox(0.4, 0.15, 0.2, 0, 0.55, 0, thinLineMaterial);
+        personGroup2.add(pelvis2);
+        
+        // Left leg - upper (forward position)
+        const leftLegUpper2 = createWireframeBox(0.12, 0.45, 0.12, -0.12, 0.25, 0.15, thinLineMaterial);
+        personGroup2.add(leftLegUpper2);
+        
+        // Left leg - lower (connected to upper leg)
+        const leftLegLower2 = createWireframeBox(0.1, 0.45, 0.1, -0.12, -0.2, 0.3, thinLineMaterial);
+        personGroup2.add(leftLegLower2);
+        
+        // Right leg - upper (back position)
+        const rightLegUpper2 = createWireframeBox(0.12, 0.45, 0.12, 0.12, 0.25, -0.15, thinLineMaterial);
+        personGroup2.add(rightLegUpper2);
+        
+        // Right leg - lower (connected to upper leg)
+        const rightLegLower2 = createWireframeBox(0.1, 0.45, 0.1, 0.12, -0.2, -0.2, thinLineMaterial);
+        personGroup2.add(rightLegLower2);
+        
+        // Position person outside store, walking perpendicular to store front
+        personGroup2.position.set(storeWidth/4, -storeHeight/2 + 0.425, -storeDepth/2 - 1.5);
+        // Rotate 90 degrees to face perpendicular to the wall (walking past)
+        personGroup2.rotation.y = Math.PI / 2;
+        storefrontGroup.add(personGroup2);
+        
+        // Smart display camera tracking lines to person walking by storefront
+        const storefrontTrackingMaterial = new THREE.LineDashedMaterial({ 
+            color: 0x00aaff, 
+            dashSize: 0.15, 
+            gapSize: 0.1,
+            transparent: true,
+            opacity: 0.4
+        });
+        
+        // Camera position
+        const smartCamPos = new THREE.Vector3(storeWidth/4, 0.2, -storeDepth/2 + 0.2);
+        
+        // Person 2 positions (walking by storefront)
+        const person2Pos = new THREE.Vector3(storeWidth/4, -storeHeight/2 + 0.425, -storeDepth/2 - 1.5);
+        const person2Head = new THREE.Vector3(person2Pos.x, person2Pos.y + 1.55, person2Pos.z);
+        const person2Torso = new THREE.Vector3(person2Pos.x, person2Pos.y + 1, person2Pos.z);
+        const person2Feet = new THREE.Vector3(person2Pos.x, person2Pos.y, person2Pos.z);
+        
+        // Tracking line to head
+        const smartToHead = new THREE.BufferGeometry().setFromPoints([smartCamPos, person2Head]);
+        const smartHeadLine = new THREE.Line(smartToHead, storefrontTrackingMaterial);
+        smartHeadLine.computeLineDistances();
+        storefrontGroup.add(smartHeadLine);
+        
+        // Tracking line to torso
+        const smartToTorso = new THREE.BufferGeometry().setFromPoints([smartCamPos, person2Torso]);
+        const smartTorsoLine = new THREE.Line(smartToTorso, storefrontTrackingMaterial);
+        smartTorsoLine.computeLineDistances();
+        storefrontGroup.add(smartTorsoLine);
+        
+        // Tracking line to feet (for gait analysis)
+        const smartToFeet = new THREE.BufferGeometry().setFromPoints([smartCamPos, person2Feet]);
+        const smartFeetLine = new THREE.Line(smartToFeet, storefrontTrackingMaterial);
+        smartFeetLine.computeLineDistances();
+        storefrontGroup.add(smartFeetLine);
+        
+        // Create person on sales floor (browsing displays)
+        const personGroup4 = new THREE.Group();
+        
+        // Head (looking down at display)
+        const head4 = createWireframeBox(0.25, 0.3, 0.25, 0, 1.5, 0.05, thinLineMaterial);
+        personGroup4.add(head4);
+        
+        // Torso (leaning slightly forward)
+        const torso4 = createWireframeBox(0.45, 0.7, 0.25, 0, 0.95, 0.1, thinLineMaterial);
+        personGroup4.add(torso4);
+        
+        // Left arm - upper (pointing at display)
+        const leftArmUpper4 = createWireframeBox(0.1, 0.35, 0.1, -0.27, 1.05, 0.2, thinLineMaterial);
+        personGroup4.add(leftArmUpper4);
+        
+        // Left arm - lower (extended toward display)
+        const leftArmLower4 = createWireframeBox(0.08, 0.35, 0.08, -0.3, 0.85, 0.5, thinLineMaterial);
+        personGroup4.add(leftArmLower4);
+        
+        // Right arm - upper (relaxed at side)
+        const rightArmUpper4 = createWireframeBox(0.1, 0.35, 0.1, 0.27, 1, -0.05, thinLineMaterial);
+        personGroup4.add(rightArmUpper4);
+        
+        // Right arm - lower (hanging naturally)
+        const rightArmLower4 = createWireframeBox(0.08, 0.35, 0.08, 0.27, 0.65, -0.05, thinLineMaterial);
+        personGroup4.add(rightArmLower4);
+        
+        // Pelvis
+        const pelvis4 = createWireframeBox(0.4, 0.15, 0.2, 0, 0.55, 0, thinLineMaterial);
+        personGroup4.add(pelvis4);
+        
+        // Left leg - upper (weight shifted)
+        const leftLegUpper4 = createWireframeBox(0.12, 0.45, 0.12, -0.15, 0.25, 0.05, thinLineMaterial);
+        personGroup4.add(leftLegUpper4);
+        
+        // Left leg - lower
+        const leftLegLower4 = createWireframeBox(0.1, 0.45, 0.1, -0.15, -0.2, 0.05, thinLineMaterial);
+        personGroup4.add(leftLegLower4);
+        
+        // Right leg - upper (slightly apart for balance)
+        const rightLegUpper4 = createWireframeBox(0.12, 0.45, 0.12, 0.15, 0.25, -0.05, thinLineMaterial);
+        personGroup4.add(rightLegUpper4);
+        
+        // Right leg - lower
+        const rightLegLower4 = createWireframeBox(0.1, 0.45, 0.1, 0.15, -0.2, -0.05, thinLineMaterial);
+        personGroup4.add(rightLegLower4);
+        
+        // Position directly adjacent to island display
+        personGroup4.position.set(3, -storeHeight/2 + 0.425, -2);
+        // Face toward display (0 degrees to face forward)
+        personGroup4.rotation.y = 0;
+        salesFloorGroup.add(personGroup4);
+        
+        // Create additional shopper 1 (browsing back wall displays)
+        const personGroup5 = new THREE.Group();
+        
+        // Head
+        const head5 = createWireframeBox(0.25, 0.3, 0.25, 0, 1.55, 0, thinLineMaterial);
+        personGroup5.add(head5);
+        
+        // Torso
+        const torso5 = createWireframeBox(0.45, 0.7, 0.25, 0, 1, 0, thinLineMaterial);
+        personGroup5.add(torso5);
+        
+        // Left arm - upper
+        const leftArmUpper5 = createWireframeBox(0.1, 0.35, 0.1, -0.27, 1.1, 0, thinLineMaterial);
+        personGroup5.add(leftArmUpper5);
+        
+        // Left arm - lower (holding position)
+        const leftArmLower5 = createWireframeBox(0.08, 0.35, 0.08, -0.25, 0.75, 0.15, thinLineMaterial);
+        personGroup5.add(leftArmLower5);
+        
+        // Right arm - upper
+        const rightArmUpper5 = createWireframeBox(0.1, 0.35, 0.1, 0.27, 1.1, 0, thinLineMaterial);
+        personGroup5.add(rightArmUpper5);
+        
+        // Right arm - lower  
+        const rightArmLower5 = createWireframeBox(0.08, 0.35, 0.08, 0.25, 0.75, 0.15, thinLineMaterial);
+        personGroup5.add(rightArmLower5);
+        
+        // Pelvis
+        const pelvis5 = createWireframeBox(0.4, 0.15, 0.2, 0, 0.55, 0, thinLineMaterial);
+        personGroup5.add(pelvis5);
+        
+        // Left leg - upper
+        const leftLegUpper5 = createWireframeBox(0.12, 0.45, 0.12, -0.12, 0.25, 0, thinLineMaterial);
+        personGroup5.add(leftLegUpper5);
+        
+        // Left leg - lower
+        const leftLegLower5 = createWireframeBox(0.1, 0.45, 0.1, -0.12, -0.2, 0, thinLineMaterial);
+        personGroup5.add(leftLegLower5);
+        
+        // Right leg - upper
+        const rightLegUpper5 = createWireframeBox(0.12, 0.45, 0.12, 0.12, 0.25, 0, thinLineMaterial);
+        personGroup5.add(rightLegUpper5);
+        
+        // Right leg - lower
+        const rightLegLower5 = createWireframeBox(0.1, 0.45, 0.1, 0.12, -0.2, 0, thinLineMaterial);
+        personGroup5.add(rightLegLower5);
+        
+        // Position at back wall display
+        personGroup5.position.set(-3.5, -storeHeight/2 + 0.425, storeDepth/2 - 1.5);
+        // Face toward back wall display
+        personGroup5.rotation.y = 0;
+        salesFloorGroup.add(personGroup5);
+        
+        // Create additional shopper 2 (examining left wall display)
+        const personGroup6 = new THREE.Group();
+        
+        // Head (tilted slightly as if reading)
+        const head6 = createWireframeBox(0.25, 0.3, 0.25, 0, 1.53, 0.03, thinLineMaterial);
+        personGroup6.add(head6);
+        
+        // Torso (slight lean)
+        const torso6 = createWireframeBox(0.45, 0.7, 0.25, 0, 0.98, 0.05, thinLineMaterial);
+        personGroup6.add(torso6);
+        
+        // Left arm - upper (crossed position)
+        const leftArmUpper6 = createWireframeBox(0.1, 0.35, 0.1, -0.15, 1.05, 0.15, thinLineMaterial);
+        personGroup6.add(leftArmUpper6);
+        
+        // Left arm - lower
+        const leftArmLower6 = createWireframeBox(0.08, 0.35, 0.08, 0.05, 0.95, 0.15, thinLineMaterial);
+        personGroup6.add(leftArmLower6);
+        
+        // Right arm - upper (crossed)
+        const rightArmUpper6 = createWireframeBox(0.1, 0.35, 0.1, 0.15, 1.05, 0.15, thinLineMaterial);
+        personGroup6.add(rightArmUpper6);
+        
+        // Right arm - lower
+        const rightArmLower6 = createWireframeBox(0.08, 0.35, 0.08, -0.05, 0.95, 0.15, thinLineMaterial);
+        personGroup6.add(rightArmLower6);
+        
+        // Pelvis
+        const pelvis6 = createWireframeBox(0.4, 0.15, 0.2, 0, 0.55, 0, thinLineMaterial);
+        personGroup6.add(pelvis6);
+        
+        // Left leg - upper (weight on left)
+        const leftLegUpper6 = createWireframeBox(0.12, 0.45, 0.12, -0.12, 0.25, 0, thinLineMaterial);
+        personGroup6.add(leftLegUpper6);
+        
+        // Left leg - lower
+        const leftLegLower6 = createWireframeBox(0.1, 0.45, 0.1, -0.12, -0.2, 0, thinLineMaterial);
+        personGroup6.add(leftLegLower6);
+        
+        // Right leg - upper (relaxed)
+        const rightLegUpper6 = createWireframeBox(0.12, 0.45, 0.12, 0.12, 0.25, -0.1, thinLineMaterial);
+        personGroup6.add(rightLegUpper6);
+        
+        // Right leg - lower
+        const rightLegLower6 = createWireframeBox(0.1, 0.45, 0.1, 0.12, -0.2, -0.15, thinLineMaterial);
+        personGroup6.add(rightLegLower6);
+        
+        // Position at left wall display
+        personGroup6.position.set(-storeWidth/2 + 1.2, -storeHeight/2 + 0.425, 2.5);
+        // Face toward left wall (-90 degrees)
+        personGroup6.rotation.y = -Math.PI / 2;
+        salesFloorGroup.add(personGroup6);
+        
+        // Add ceiling camera tracking lines to sales floor people
+        // Camera positions for reference
+        const cam1 = new THREE.Vector3(-storeWidth/4, storeHeight/2 - 0.3, -storeDepth/4);  // Front left
+        const cam2 = new THREE.Vector3(storeWidth/4, storeHeight/2 - 0.3, -storeDepth/4);   // Front right
+        const cam3 = new THREE.Vector3(-storeWidth/4, storeHeight/2 - 0.3, storeDepth/4);   // Back left
+        const cam4 = new THREE.Vector3(storeWidth/4, storeHeight/2 - 0.3, storeDepth/4);    // Back right
+        
+        // Person 4 (at island display) - tracked by camera 2 (front right)
+        const person4Head = new THREE.Vector3(3, -storeHeight/2 + 2, -2);
+        const person4Torso = new THREE.Vector3(3, -storeHeight/2 + 1.4, -2);
+        
+        const track4Head = new THREE.BufferGeometry().setFromPoints([cam2, person4Head]);
+        const line4Head = new THREE.Line(track4Head, trackingMaterial);
+        line4Head.computeLineDistances();
+        salesFloorGroup.add(line4Head);
+        
+        const track4Torso = new THREE.BufferGeometry().setFromPoints([cam2, person4Torso]);
+        const line4Torso = new THREE.Line(track4Torso, trackingMaterial);
+        line4Torso.computeLineDistances();
+        salesFloorGroup.add(line4Torso);
+        
+        // Person 5 (at back wall) - tracked by camera 3 (back left)
+        const person5Head = new THREE.Vector3(-3.5, -storeHeight/2 + 2, storeDepth/2 - 1.5);
+        const person5Torso = new THREE.Vector3(-3.5, -storeHeight/2 + 1.4, storeDepth/2 - 1.5);
+        
+        const track5Head = new THREE.BufferGeometry().setFromPoints([cam3, person5Head]);
+        const line5Head = new THREE.Line(track5Head, trackingMaterial);
+        line5Head.computeLineDistances();
+        salesFloorGroup.add(line5Head);
+        
+        const track5Torso = new THREE.BufferGeometry().setFromPoints([cam3, person5Torso]);
+        const line5Torso = new THREE.Line(track5Torso, trackingMaterial);
+        line5Torso.computeLineDistances();
+        salesFloorGroup.add(line5Torso);
+        
+        // Person 6 (at left wall) - tracked by camera 3 (back left) 
+        const person6Head = new THREE.Vector3(-storeWidth/2 + 1.2, -storeHeight/2 + 2, 2.5);
+        const person6Torso = new THREE.Vector3(-storeWidth/2 + 1.2, -storeHeight/2 + 1.4, 2.5);
+        const person6Feet = new THREE.Vector3(-storeWidth/2 + 1.2, -storeHeight/2 + 0.4, 2.5);
+        
+        const track6Head = new THREE.BufferGeometry().setFromPoints([cam3, person6Head]);
+        const line6Head = new THREE.Line(track6Head, trackingMaterial);
+        line6Head.computeLineDistances();
+        salesFloorGroup.add(line6Head);
+        
+        const track6Feet = new THREE.BufferGeometry().setFromPoints([cam1, person6Feet]);
+        const line6Feet = new THREE.Line(track6Feet, trackingMaterial);
+        line6Feet.computeLineDistances();
+        salesFloorGroup.add(line6Feet);
+        
+        // Additional tracking from camera 4 to person 4 (multi-camera coverage)
+        const track4Alt = new THREE.BufferGeometry().setFromPoints([cam4, person4Torso]);
+        const line4Alt = new THREE.Line(track4Alt, trackingMaterial);
+        line4Alt.computeLineDistances();
+        salesFloorGroup.add(line4Alt);
+        
+        // Add all groups to the scene
+        scene.add(entranceGroup);
+        scene.add(checkoutGroup);
+        scene.add(salesFloorGroup);
+        scene.add(stockRoomGroup);
+        scene.add(storefrontGroup);
+        
+        // CSS Labels system with tooltips
+        const labels = [
+            { 
+                text: 'ENTRANCE',
+                group: 'entrance',
+                position: new THREE.Vector3(0, 2, -storeDepth/2),
+                tooltip: {
+                    title: 'AI-POWERED ENTRY ANALYTICS',
+                    content: `
+                        <ul>
+                            <li><strong>Demographics:</strong> Age, gender estimation</li>
+                            <li><strong>Apparel Analysis:</strong> Brand detection, style categorization</li>
+                            <li><strong>Footwear Scanning:</strong> Current shoe brand, style, condition</li>
+                            <li><strong>Behavioral Tracking:</strong> Gait analysis, shopping patterns</li>
+                            <li><strong>Return Customer:</strong> Face recognition for VIP service</li>
+                        </ul>
+                        <em style="color: #888; font-size: 10px;">Real-time processing @ 30fps</em>
+                    `
+                }
+            },
+            { 
+                text: 'CHECKOUT',
+                group: 'checkout',
+                position: new THREE.Vector3(-storeWidth/2 + 3.5, 1.5, -storeDepth/2 + 1.2),
+                tooltip: {
+                    title: 'AUTOMATED CHECKOUT & RETURNS',
+                    content: `
+                        <ul>
+                            <li><strong>Self-Checkout:</strong> RFID instant scanning, no barcode needed</li>
+                            <li><strong>Mobile Payment:</strong> Apple Pay, Google Pay, cryptocurrency</li>
+                            <li><strong>AI Assistant:</strong> Real-time help, size recommendations</li>
+                            <li><strong>Smart Returns:</strong> Instant refunds, no receipt needed via purchase history</li>
+                            <li><strong>Loyalty Integration:</strong> Automatic points, personalized discounts</li>
+                        </ul>
+                        <em style="color: #888; font-size: 10px;">Average checkout time: 30 seconds</em>
+                    `
+                }
+            },
+            { 
+                text: 'SALES FLOOR',
+                group: 'salesfloor',
+                position: new THREE.Vector3(0, 1.5, 0),
+                tooltip: {
+                    title: 'AI-POWERED FLOOR ANALYTICS',
+                    content: `
+                        <ul>
+                            <li><strong>Camera Mapping:</strong> 360° coverage with blind spot elimination</li>
+                            <li><strong>Traffic Analysis:</strong> Real-time customer flow, dwell time metrics</li>
+                            <li><strong>Occupancy Tracking:</strong> Live count, capacity management, peak hours</li>
+                            <li><strong>Security Monitoring:</strong> Theft detection, suspicious behavior alerts</li>
+                            <li><strong>Conversion Rate:</strong> Browsers vs buyers, product interaction tracking</li>
+                            <li><strong>Heat Mapping:</strong> Hot zones, dead zones, optimal product placement</li>
+                            <li><strong>Customer Journey:</strong> Path analysis from entry to purchase</li>
+                        </ul>
+                        <em style="color: #888; font-size: 10px;">AI processes 10TB of visual data daily</em>
+                    `
+                }
+            },
+            { 
+                text: 'STOCK ROOM',
+                group: 'stockroom',
+                position: new THREE.Vector3(storeWidth/2 + 3, 2, 0),
+                tooltip: {
+                    title: 'AUTOMATED INVENTORY MANAGEMENT',
+                    content: `
+                        <ul>
+                            <li><strong>Smart Reordering:</strong> AI predicts demand, auto-orders before stockouts</li>
+                            <li><strong>Multi-Store Sync:</strong> Real-time inventory across all locations</li>
+                            <li><strong>Drop Shipping:</strong> Direct-to-customer from warehouse for out-of-stock items</li>
+                            <li><strong>RFID Tracking:</strong> Instant inventory counts, no manual scanning</li>
+                            <li><strong>Predictive Analytics:</strong> Seasonal trends, size optimization</li>
+                            <li><strong>Automated Transfers:</strong> Inter-store balancing based on local demand</li>
+                        </ul>
+                        <em style="color: #888; font-size: 10px;">Zero stockouts • 99.9% inventory accuracy</em>
+                    `
+                }
+            },
+        ];
+        
+        // Add Storefront label
+        labels.push({
+            text: 'STOREFRONT',
+            group: 'storefront',
+            position: new THREE.Vector3(storeWidth/4, 1, -storeDepth/2 - 0.5),
+            tooltip: {
+                title: 'SMART STOREFRONT DISPLAY',
+                content: `
+                    <ul>
+                        <li><strong>Dynamic Content:</strong> Real-time personalized ads based on viewer demographics</li>
+                        <li><strong>Visual Interactive:</strong> Display adapts to viewer presence, distance, and demographics</li>
+                        <li><strong>Virtual Try-On:</strong> AR footwear visualization through window display</li>
+                        <li><strong>24/7 Shopping:</strong> QR code purchase for after-hours shopping</li>
+                        <li><strong>Weather Responsive:</strong> Displays change based on current weather conditions</li>
+                    </ul>
+                    <em style="color: #888; font-size: 10px;">4K OLED • 5000 nits brightness</em>
+                `
+            }
+        });
+        
+        // Create labels once on initialization
+        const labelElements = [];
+        
+        function createLabels() {
+            labels.forEach((label, index) => {
+                const div = document.createElement('div');
+                div.className = 'label';
+                div.textContent = label.text;
+                div.dataset.index = index;
+                div.dataset.group = label.group || 'default';
+                
+                // Add hover events for tooltip
+                if (label.tooltip) {
+                    div.addEventListener('mouseenter', (e) => {
+                        const tooltip = document.getElementById('tooltip');
+                        tooltip.innerHTML = `<h4>${label.tooltip.title}</h4>${label.tooltip.content}`;
+                        tooltip.classList.add('active');
+                        
+                        // Position tooltip near the label
+                        const rect = e.target.getBoundingClientRect();
+                        tooltip.style.left = rect.left + 'px';
+                        tooltip.style.top = (rect.bottom + 5) + 'px';
+                        
+                        // Adjust if tooltip goes off screen
+                        const tooltipRect = tooltip.getBoundingClientRect();
+                        if (tooltipRect.right > window.innerWidth) {
+                            tooltip.style.left = (window.innerWidth - tooltipRect.width - 10) + 'px';
+                        }
+                        if (tooltipRect.bottom > window.innerHeight) {
+                            tooltip.style.top = (rect.top - tooltipRect.height - 5) + 'px';
+                        }
+                    });
+                    
+                    div.addEventListener('mouseleave', () => {
+                        const tooltip = document.getElementById('tooltip');
+                        tooltip.classList.remove('active');
+                        tooltip.innerHTML = ''; // Clear content
+                    });
+                }
+                
+                document.getElementById('canvas-container').appendChild(div);
+                labelElements.push(div);
+            });
+        }
+        
+        // Function to update label positions only
+        function updateLabels() {
+            labels.forEach((label, index) => {
+                const vector = label.position.clone();
+                vector.project(camera);
+                
+                const x = (vector.x * 0.5 + 0.5) * window.innerWidth;
+                const y = (-(vector.y * 0.5) + 0.5) * window.innerHeight;
+                
+                if (labelElements[index]) {
+                    labelElements[index].style.left = x + 'px';
+                    labelElements[index].style.top = y + 'px';
+                }
+            });
+        }
+        
+        // Create labels once at startup
+        createLabels();
+        
+        // Visibility state management
+        const visibilityState = {
+            entrance: true,
+            checkout: true,
+            salesfloor: true,
+            stockroom: true,
+            storefront: true
+        };
+        
+        // Toggle visibility function
+        function toggleGroupVisibility(groupName, visible) {
+            // Update state
+            visibilityState[groupName] = visible;
+            
+            // Toggle 3D group visibility
+            const group = scene.getObjectByName(groupName);
+            if (group) {
+                group.visible = visible;
+            }
+            
+            // Toggle label visibility
+            labelElements.forEach((element, index) => {
+                if (labels[index].group === groupName) {
+                    element.style.display = visible ? 'block' : 'none';
+                    // Hide tooltip if label is being hidden
+                    if (!visible) {
+                        const tooltip = document.getElementById('tooltip');
+                        tooltip.classList.remove('active');
+                    }
+                }
+            });
+        }
+        
+        // Set up toggle event listeners
+        document.getElementById('toggle-entrance').addEventListener('change', (e) => {
+            toggleGroupVisibility('entrance', e.target.checked);
+        });
+        
+        document.getElementById('toggle-checkout').addEventListener('change', (e) => {
+            toggleGroupVisibility('checkout', e.target.checked);
+        });
+        
+        document.getElementById('toggle-salesfloor').addEventListener('change', (e) => {
+            toggleGroupVisibility('salesfloor', e.target.checked);
+        });
+        
+        document.getElementById('toggle-stockroom').addEventListener('change', (e) => {
+            toggleGroupVisibility('stockroom', e.target.checked);
+        });
+        
+        document.getElementById('toggle-storefront').addEventListener('change', (e) => {
+            toggleGroupVisibility('storefront', e.target.checked);
+        });
+        
+        // Master control buttons
+        document.getElementById('show-all').addEventListener('click', () => {
+            Object.keys(visibilityState).forEach(groupName => {
+                toggleGroupVisibility(groupName, true);
+                document.getElementById(`toggle-${groupName}`).checked = true;
+            });
+        });
+        
+        document.getElementById('hide-all').addEventListener('click', () => {
+            Object.keys(visibilityState).forEach(groupName => {
+                toggleGroupVisibility(groupName, false);
+                document.getElementById(`toggle-${groupName}`).checked = false;
+            });
+        });
+        
+        // Animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            updateLabels();
+            renderer.render(scene, camera);
+        }
+        
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        // Start animation
+        animate();
+    </script>
+</body>
+</html>
